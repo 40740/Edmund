@@ -886,9 +886,23 @@ Notable subsystems:
   `lastStyledContentWidth` and restyles `.table` / image blocks on a real
   change — on the next run-loop hop for a one-off change (zoom, column-width
   setting, a frame restored after the first style) or a 30 Hz timer while
-  dragging. The inset alone is not a signal: a window narrower than the
-  column cap keeps the base inset while its line still narrows. Interior
-  data rows draw a full-width bottom grid line (`.tableRow`'s
+  dragging.   The inset alone is not a signal: a window narrower than the
+  column cap keeps the base inset while its line still narrows.
+  **Full-width table breakout** (`EditorTextView.tablesBreakOutOfColumn`,
+  default on, Appearance ▸ "表格铺满窗口"): the physical column cap is meant
+  for comfortable prose, not for tables — a wide PRD table squeezed into a
+  12 cm column wraps every cell. With breakout on, `textContainerInset.width`
+  stays at `contentBaseInset` (container spans the window), prose gets its
+  centered cap through baked paragraph indents (`headIndent = +margin`,
+  `tailIndent = -margin`, applied at the end of `styleBlock` and skipped for
+  table blocks and cell text), and table rows keep only their `cellHPad`
+  head indent so `styleTableSpan` sees the full `availableContentWidth`.
+  Images, math and overlays use `proseAvailableWidth` so they still respect
+  the prose cap. A prose-margin change restyles *all* blocks (margin lives in
+  every paragraph style), while other width changes only restyle tables and
+  image blocks. Read mode's `.table-wrap` cancels the `.page` cap with a
+  computed negative side margin (`--table-breakout`), so both modes agree.
+  Interior data rows draw a full-width bottom grid line (`.tableRow`'s
   `bottomBorder`) — the header/body boundary already gets its line from
   `separator`, and the last row draws none, so the table's bottom edge is open
   like its left and right edges.

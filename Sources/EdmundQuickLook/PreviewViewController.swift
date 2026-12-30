@@ -255,6 +255,8 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
         options.preserveBlankLines = bool("settings.reading.renderBlankLinesAsBreaks", default: true)
         options.allowRemoteImages = !bool("settings.advanced.blockExternalImages", default: false)
         options.maxContentWidthPoints = maxContentWidthPoints()
+        options.tablesBreakOutOfColumn = UserDefaults.standard.object(
+            forKey: "settings.appearance.tablesBreakOutOfColumn") as? Bool ?? true
         options.features = MarkdownFeatures.all
         return options
     }

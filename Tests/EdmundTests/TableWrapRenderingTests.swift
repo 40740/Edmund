@@ -438,6 +438,7 @@ struct TableWrapRenderingTests {
             editor.themeDefaults = defaults
             editor.theme = .load(from: defaults)
             editor.maxContentWidthPoints = 900
+            editor.tablesBreakOutOfColumn = false
             editor.updateContentInset()
             let full = source + "\n\nafter"
             editor.loadContent(full)

@@ -160,7 +160,7 @@ extension EditorTextView {
         case (nil, nil): break
         }
 
-        let maxWidth = availableContentWidth
+        let maxWidth = proseAvailableWidth
         if maxWidth > 0, size.width > maxWidth {
             size = NSSize(width: maxWidth, height: size.height * (maxWidth / size.width))
         }

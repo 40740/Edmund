@@ -70,7 +70,8 @@ extension EditorTextView {
                     let text = lineNS.substring(with: NSRange(location: cr.start,
                                                               length: cr.end - cr.start))
                     let styled = NSMutableAttributedString(
-                        attributedString: styleBlock(text, cursorPosition: nil))
+                        attributedString: styleBlock(text, cursorPosition: nil,
+                                                     applyProseMargin: false))
                     if li == 0 {
                         styled.enumerateAttribute(
                             .font, in: NSRange(location: 0, length: styled.length)

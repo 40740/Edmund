@@ -34,7 +34,8 @@ public enum HTMLTheme {
     public static func css(_ theme: EditorTheme,
                     callouts: [String: CalloutStyle],
                     dark: Bool,
-                    maxContentWidthPoints: Double = .greatestFiniteMagnitude) -> String {
+                    maxContentWidthPoints: Double = .greatestFiniteMagnitude,
+                    tablesBreakOutOfColumn: Bool = true) -> String {
         let bg = backgroundHex(theme, dark: dark)
         // Body ink comes from the editor's own definition, not a second hex, so
         // Edit and Read mode can never drift apart again (EditorTheme
@@ -96,8 +97,14 @@ public enum HTMLTheme {
         // physical cap (EditorTextView.maxContentWidthPoints) carries over as-is.
         // A huge/infinite value means "uncapped" in the editor too; `none` skips
         // the constraint instead of emitting an unusable giant number.
-        let pageMaxWidth = maxContentWidthPoints < 100_000
-            ? "\(trim(CGFloat(maxContentWidthPoints)))px" : "none"
+        let capped = maxContentWidthPoints < 100_000
+        let pageMaxWidth = capped ? "\(trim(CGFloat(maxContentWidthPoints)))px" : "none"
+        // Negative side margin that cancels the centered column, letting
+        // .table-wrap span the full viewport minus body padding (48px).
+        // `min()` keeps the formula valid on a viewport narrower than the cap.
+        let tableBreakout = capped && tablesBreakOutOfColumn
+            ? "calc((min(\(trim(CGFloat(maxContentWidthPoints)))px, 100vw - 48px) - 100vw + 48px) / 2)"
+            : "0px"
 
         return """
         :root {
@@ -132,6 +139,7 @@ public enum HTMLTheme {
           --line-height: \(trim(lineHeight));
           --para-space: \(trim(max(theme.paragraphSpacingBefore, 0)))px;
           --page-max-width: \(pageMaxWidth);
+          --table-breakout: \(tableBreakout);
         }
         \(calloutVars(callouts, dark: dark))
         \(staticRules)
@@ -367,7 +375,7 @@ public enum HTMLTheme {
     /* Tables keep their natural (content-driven) width and scroll horizontally
        inside .table-wrap instead of squeezing columns or forcing cell text to
        wrap — same idiom as `pre`'s overflow-x below. */
-    .table-wrap { overflow-x: auto; margin: 1em 0; }
+    .table-wrap { overflow-x: auto; margin: 1em var(--table-breakout); }
     table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
     th, td { border: 1px solid var(--table-border); padding: 6px 10px; }
     th { font-weight: 600; }

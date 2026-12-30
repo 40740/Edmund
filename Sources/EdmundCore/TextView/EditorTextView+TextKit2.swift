@@ -1447,7 +1447,7 @@ extension EditorTextView {
                       in result: NSMutableAttributedString) {
         guard anchor.upperBound <= result.length else { return }
         let kernSlack: CGFloat = 8
-        let kernWidth = min(overlay.bounds.width, max(0, availableContentWidth - kernSlack))
+        let kernWidth = min(overlay.bounds.width, max(0, proseAvailableWidth - kernSlack))
         result.addAttribute(.font, value: hiddenFont, range: anchor)
         result.addAttribute(.foregroundColor, value: NSColor.clear, range: anchor)
         result.addAttribute(.kern, value: kernWidth, range: anchor)

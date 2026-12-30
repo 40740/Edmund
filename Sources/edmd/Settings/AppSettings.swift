@@ -89,6 +89,7 @@ enum AppSettings {
         static let appearanceMode = "settings.appearance.mode"
         static let themePreset = "settings.appearance.themePreset"
         static let maxContentWidthCm = "settings.appearance.maxContentWidthCm"
+        static let tablesBreakOutOfColumn = "settings.appearance.tablesBreakOutOfColumn"
         // "cm" / "in" override the locale default for the content-width control.
         static let contentWidthUnit = "settings.appearance.contentWidthUnit"
         static let suppressInconsistentLineEndingWarning = "settings.general.suppressInconsistentLineEndingWarning"
@@ -210,6 +211,18 @@ enum AppSettings {
     /// This is also the slider's magnetic snap point.
     static var defaultMaxContentWidthCm: Double {
         Locale.current.measurementSystem == .us ? 5.0 * 2.54 : 12.0
+    }
+
+    /// Tables break out of the centered reading column and use the full
+    /// window width, while prose stays capped at `maxContentWidthCm`.
+    static var tablesBreakOutOfColumn: Bool {
+        get {
+            guard UserDefaults.standard.object(forKey: Key.tablesBreakOutOfColumn) != nil else {
+                return true
+            }
+            return UserDefaults.standard.bool(forKey: Key.tablesBreakOutOfColumn)
+        }
+        set { UserDefaults.standard.set(newValue, forKey: Key.tablesBreakOutOfColumn) }
     }
 
     /// Full frame size of the last document window, to reopen new windows at the

@@ -283,6 +283,7 @@ class Document: NSDocument, HeadingNavigable {
         // different display (windowDidChangeScreen).
         let initScreen = NSScreen.main
         editor.maxContentWidthPoints = initScreen?.cmToPoints(AppSettings.maxContentWidthCm) ?? 1000
+        editor.tablesBreakOutOfColumn = AppSettings.tablesBreakOutOfColumn
         editor.updateContentInset()
         editor.allowRemoteImages = !AppSettings.blockExternalImages
         editor.markdownFeatures = AppSettings.markdownFeatures
@@ -1000,6 +1001,7 @@ class Document: NSDocument, HeadingNavigable {
         ReadRenderOptions(preserveBlankLines: AppSettings.renderBlankLinesAsBreaks,
                          allowRemoteImages: !AppSettings.blockExternalImages,
                          maxContentWidthPoints: Double(editor.maxContentWidthPoints),
+                         tablesBreakOutOfColumn: editor.tablesBreakOutOfColumn,
                          features: AppSettings.markdownFeatures,
                          strictLineBreaks: AppSettings.strictLineBreaks)
     }

@@ -99,8 +99,10 @@ extension EditorTextView {
     /// column). Those are restyled when the *usable line width* changes — see
     /// `scheduleContentWidthUpdate`.
     public func updateContentInset() {
-        let target = Self.horizontalInset(viewWidth: bounds.width,
-                                          maxContentWidth: maxContentWidthPoints)
+        let target = tablesBreakOutOfColumn
+            ? Self.contentBaseInset
+            : Self.horizontalInset(viewWidth: bounds.width,
+                                   maxContentWidth: maxContentWidthPoints)
         let widthChanged = abs(textContainerInset.width - target) > 0.5
         if widthChanged {
             textContainerInset = NSSize(width: target, height: textContainerInset.height)
@@ -157,7 +159,10 @@ extension EditorTextView {
     func updateContentWidths() {
         let width = availableContentWidth
         guard width > 0 else { return }
-        if let previous = lastStyledContentWidth, abs(width - previous) <= 0.5 { return }
+        let margin = proseColumnMargin
+        let proseMarginChanged = abs(margin - lastStyledProseMargin) > 0.5
+        if let previous = lastStyledContentWidth, abs(width - previous) <= 0.5,
+           !proseMarginChanged { return }
         // Marked text can leave storage ahead of the block model. Keep the
         // width pending until composition commits, without touching attributes.
         guard !isUpdating, !hasMarkedText(),
@@ -166,9 +171,14 @@ extension EditorTextView {
             return
         }
         lastStyledContentWidth = width
-        let dirty = IndexSet(blocks.indices.filter {
-            blocks[$0].kind == .table || blocks[$0].content.contains("![")
-        })
+        lastStyledProseMargin = margin
+        // Prose margins live in baked paragraph styles, so a margin change
+        // restyles every block; otherwise only width-dependent blocks need it.
+        let dirty = proseMarginChanged
+            ? IndexSet(blocks.indices)
+            : IndexSet(blocks.indices.filter {
+                blocks[$0].kind == .table || blocks[$0].content.contains("![")
+            })
         guard !dirty.isEmpty else { return }
         preservingViewportAnchor {
             // `settingSelection: false`: a resize must not collapse the user's

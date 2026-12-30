@@ -12,6 +12,7 @@ struct AppearanceSettingsView: View {
     @AppStorage(AppSettings.Key.themePreset) private var themePreset = ColaThemePreset.system.rawValue
     @AppStorage(AppSettings.Key.appearanceMode) private var appearanceMode = AppSettings.AppearanceMode.matchSystem
     @AppStorage(AppSettings.Key.maxContentWidthCm) private var maxContentWidthCm = AppSettings.defaultMaxContentWidthCm
+    @AppStorage(AppSettings.Key.tablesBreakOutOfColumn) private var tablesBreakOutOfColumn = true
     /// "" follows the locale; "cm"/"in" override it (toggled via the unit button).
     @AppStorage(AppSettings.Key.contentWidthUnit) private var unitOverride = ""
 
@@ -110,6 +111,16 @@ struct AppearanceSettingsView: View {
             }
 
             GridRow {
+                Text("表格铺满窗口:")
+                    .gridColumnAlignment(.trailing)
+                Toggle("", isOn: $tablesBreakOutOfColumn)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .help("开启时表格不受最大内容宽度限制，铺满整个窗口；正文仍保持居中列宽")
+                    .onChange(of: tablesBreakOutOfColumn) { applyContentWidthToOpenDocuments() }
+            }
+
+            GridRow {
                 Divider().gridCellColumns(2)
             }
 
@@ -172,6 +183,7 @@ struct AppearanceSettingsView: View {
             let screen = document.editor?.window?.screen ?? NSScreen.main
             guard let screen else { continue }
             document.editor?.maxContentWidthPoints = screen.cmToPoints(maxContentWidthCm)
+            document.editor?.tablesBreakOutOfColumn = tablesBreakOutOfColumn
             document.refreshReadView()
         }
     }

@@ -24,6 +24,11 @@ public struct ReadRenderOptions: Sendable, Equatable {
     /// `.greatestFiniteMagnitude` → uncapped (fills the page).
     public var maxContentWidthPoints: Double
 
+    /// Whether tables break out of the centered reading column to the full
+    /// viewport width in Read mode, matching Edit mode's
+    /// `EditorTextView.tablesBreakOutOfColumn`.
+    public var tablesBreakOutOfColumn: Bool = true
+
     /// Which Markdown extensions to recognize (highlight, callouts, wikilinks,
     /// math, …). Mirrors the editor's `EditorTextView.markdownFeatures` so Read
     /// mode and Edit mode agree on what's a feature vs. plain text. A cleared

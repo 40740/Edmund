@@ -93,7 +93,8 @@ public enum DocumentHTML {
         body = fillImages(body, baseURL: baseURL, options: options,
                           plainTextFallback: options.plainTextImageFallback)
         let css = HTMLTheme.css(theme, callouts: callouts, dark: dark,
-                                maxContentWidthPoints: options.maxContentWidthPoints)
+                                maxContentWidthPoints: options.maxContentWidthPoints,
+                                tablesBreakOutOfColumn: options.tablesBreakOutOfColumn)
         return """
         <!DOCTYPE html>
         <html><head><meta charset="utf-8">

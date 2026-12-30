@@ -239,6 +239,8 @@ public class EditorTextView: NSTextView {
     /// The usable line width (`availableContentWidth`) the width-dependent
     /// blocks were last styled for; nil until first measured.
     var lastStyledContentWidth: CGFloat?
+    /// The centered prose margin the styled attributes were last built for.
+    var lastStyledProseMargin: CGFloat = 0
 
     /// Blank space reserved above the first line by typewriter mode (half the
     /// viewport) and below the last line (half the viewport, always). Applied
@@ -282,6 +284,41 @@ public class EditorTextView: NSTextView {
             // resize, which must not scroll the clip view from inside layout.
             preservingViewportAnchor { updateContentInset() }
         }
+    }
+
+    /// Let tables break out of the centered reading column and use the full
+    /// window width (minus the base inset), while prose stays capped at
+    /// `maxContentWidthPoints`. Wide PRD tables otherwise get squeezed into a
+    /// 12 cm column in the middle of a wide window and wrap every cell.
+    /// Off → tables obey the same centered cap as prose.
+    public var tablesBreakOutOfColumn: Bool = true {
+        didSet {
+            guard oldValue != tablesBreakOutOfColumn else { return }
+            cachedBodyParagraphStyle = nil
+            preservingViewportAnchor {
+                updateContentInset()
+                recomposeAllDirty()
+            }
+        }
+    }
+
+    /// Extra symmetric margin on each side of prose, on top of
+    /// `contentBaseInset`, when `tablesBreakOutOfColumn` is on. Applied through
+    /// paragraph indents (headIndent = +margin, tailIndent = -margin) so the
+    /// text container itself can stay full-width for tables. Zero when the
+    /// window is narrower than the column cap, or when breakout is off.
+    var proseColumnMargin: CGFloat {
+        guard tablesBreakOutOfColumn, maxContentWidthPoints < 100_000 else { return 0 }
+        let available = bounds.width - 2 * Self.contentBaseInset
+        guard available > maxContentWidthPoints else { return 0 }
+        return (available - maxContentWidthPoints) / 2
+    }
+
+    /// Usable width for prose blocks (images, math, overlays): the container
+    /// minus the centered-column margins. Tables use `availableContentWidth`
+    /// directly so they can span the full window when breakout is enabled.
+    var proseAvailableWidth: CGFloat {
+        availableContentWidth - 2 * proseColumnMargin
     }
 
     /// Whether a remote (`https`) image referenced by `![alt](url)` may load

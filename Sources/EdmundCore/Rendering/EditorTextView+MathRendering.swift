@@ -41,7 +41,7 @@ extension EditorTextView {
         // Interim until SwiftMath line-wrapping ships: if the equation is wider
         // than the text area, scale it down to fit (otherwise leave it natural
         // size). The baseline descent scales with it.
-        let maxWidth = availableContentWidth
+        let maxWidth = proseAvailableWidth
         if maxWidth > 0, width > maxWidth {
             let scale = maxWidth / width
             width *= scale

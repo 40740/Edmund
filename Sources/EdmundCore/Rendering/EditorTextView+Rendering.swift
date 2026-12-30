@@ -236,13 +236,45 @@ extension EditorTextView {
     /// - Parameters:
     ///   - markdown: Raw markdown text.
     ///   - cursorPosition: Cursor offset within the markdown (nil = hide all inline delimiters).
+    /// Applies the centered prose-column margin to a paragraph style:
+    /// `headIndent = +margin` and `tailIndent = -margin` (a negative
+    /// tailIndent is measured from the container's right edge). Used when
+    /// tables break out of the reading column, so prose keeps its comfortable
+    /// cap without narrowing the text container itself.
+    func withProseColumnMargin(_ base: NSParagraphStyle) -> NSParagraphStyle {
+        let margin = proseColumnMargin
+        guard margin > 0.5 else { return base }
+        let ps = (base.mutableCopy() as! NSMutableParagraphStyle)
+        ps.firstLineHeadIndent += margin
+        ps.headIndent += margin
+        ps.tailIndent -= margin
+        return ps.copy() as! NSParagraphStyle
+    }
+
+    /// Applies `withProseColumnMargin` to every paragraph style in a styled
+    /// block. Table rows build their own full-width paragraph styles, so a
+    /// block containing a `.table` span is left alone.
+    private func applyProseColumnMargin(to result: NSMutableAttributedString,
+                                        containsTable: Bool) {
+        guard !containsTable, proseColumnMargin > 0.5 else { return }
+        result.enumerateAttribute(.paragraphStyle,
+                                  in: NSRange(location: 0, length: result.length),
+                                  options: []) { value, range, _ in
+            let base = (value as? NSParagraphStyle) ?? bodyParagraphStyle
+            result.addAttribute(.paragraphStyle, value: withProseColumnMargin(base),
+                                range: range)
+        }
+    }
+
     func styleBlock(_ markdown: String, cursorPosition: Int? = nil,
-                    hideComments: Bool = false) -> NSAttributedString {
+                    hideComments: Bool = false,
+                    applyProseMargin: Bool = true) -> NSAttributedString {
         let result = NSMutableAttributedString(string: markdown, attributes: baseAttributes)
         guard !markdown.isEmpty else { return result }
 
         let spans = SyntaxHighlighter.parse(markdown, linkDefinitions: linkDefState.defsText,
                                             features: markdownFeatures)
+        var containsTable = false
 
         // The font already applied at `loc` — the enclosing heading's when
         // inside one, else the base body font. Inline spans derive their font
@@ -598,6 +630,7 @@ extension EditorTextView {
 
             case .table:
                 guard span.fullRange.upperBound <= result.length else { continue }
+                containsTable = true
                 styleTableSpan(result, span: span, cursorInToken: cursorInToken)
 
             case .thematicBreak:
@@ -904,6 +937,9 @@ extension EditorTextView {
             }
         }
 
+        if applyProseMargin {
+            applyProseColumnMargin(to: result, containsTable: containsTable)
+        }
         return result
     }
 
@@ -991,7 +1027,7 @@ extension EditorTextView {
         return NSAttributedString(string: markdown, attributes: [
             .font: mono,
             .foregroundColor: syntaxDimColor,
-            .paragraphStyle: ps,
+            .paragraphStyle: withProseColumnMargin(ps),
         ])
     }
 
@@ -1004,7 +1040,7 @@ extension EditorTextView {
         return NSAttributedString(string: markdown, attributes: [
             .font: mono,
             .foregroundColor: foregroundColor,
-            .paragraphStyle: ps,
+            .paragraphStyle: withProseColumnMargin(ps),
         ])
     }
 
