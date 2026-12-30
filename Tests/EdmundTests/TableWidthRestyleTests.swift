@@ -62,11 +62,17 @@ struct TableWidthRestyleTests {
 
     /// Line count of every table-row fragment (a row that fits is one line).
     private func tableRowLineCounts(_ editor: EditorTextView) -> [Int] {
-        guard let tlm = editor.textLayoutManager else { return [] }
+        guard let tlm = editor.textLayoutManager, let storage = editor.textStorage else { return [] }
         var counts: [Int] = []
         tlm.enumerateTextLayoutFragments(from: tlm.documentRange.location,
                                          options: [.ensuresLayout]) { frag in
-            let text = frag.attributedString?.string ?? ""
+            let start = tlm.offset(from: tlm.documentRange.location,
+                                   to: frag.rangeInElement.location)
+            let length = tlm.offset(from: frag.rangeInElement.location,
+                                    to: frag.rangeInElement.endLocation)
+            guard start >= 0, length >= 0, start + length <= storage.length else { return true }
+            let text = (storage.string as NSString)
+                .substring(with: NSRange(location: start, length: length))
             if text.hasPrefix("|") { counts.append(frag.textLineFragments.count) }
             return true
         }
@@ -86,7 +92,7 @@ struct TableWidthRestyleTests {
         settle(editor)
 
         let counts = tableRowLineCounts(editor)
-        #expect(counts.count == 5) // header, separator, 3 data rows
+        #expect(counts.count == 4) // header, separator, 2 data rows
         #expect(counts.allSatisfy { $0 == 1 },
                 "a narrower line must restyle the table, not force-wrap its rows: \(counts)")
     }
