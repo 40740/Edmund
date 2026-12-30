@@ -865,7 +865,21 @@ Notable subsystems:
   cell has to match both or it draws a pad right of, and a hair above, the
   in-line cells beside it. Column widths also leave the row a little slack
   at the container edge, or a right-aligned column's glyphs reach the edge
-  and force-wrap the row. Interior data rows draw a full-width bottom grid line (`.tableRow`'s
+  and force-wrap the row. **A table is styled for the line width it had at
+  the time, so a width change must restyle it**: the column widths and kern
+  pads are baked into the styled attributes, and a row styled for a wider
+  line then laid out narrower no longer fits the container — TextKit 2
+  force-wraps the paragraph and the trailing columns land on a second line
+  inside the same row, drawing over the row's text (the edit-mode table
+  overlap). `updateContentInset` therefore schedules
+  `updateContentWidths` (`EditorTextView+ContentWidth.swift`), which
+  compares the real `availableContentWidth` against
+  `lastStyledContentWidth` and restyles `.table` / image blocks on a real
+  change — on the next run-loop hop for a one-off change (zoom, column-width
+  setting, a frame restored after the first style) or a 30 Hz timer while
+  dragging. The inset alone is not a signal: a window narrower than the
+  column cap keeps the base inset while its line still narrows. Interior
+  data rows draw a full-width bottom grid line (`.tableRow`'s
   `bottomBorder`) — the header/body boundary already gets its line from
   `separator`, and the last row draws none, so the table's bottom edge is open
   like its left and right edges.
