@@ -82,6 +82,13 @@ extension EditorTextView {
                                 range: r)
                         }
                     }
+                    // Source padding past one space each side is not content:
+                    // `| a |` and `| a      |` are the same cell. Measured
+                    // with its spaces the second was wider, and the column
+                    // with it — a source-aligned table (common in files
+                    // written by other editors) grew columns of empty space
+                    // and got clamped/wrapped far sooner than its text needed.
+                    hideSurplusCellPadding(styled)
                     cells.append((cr.start, cr.end, styled))
                 }
                 rowCells.append(cells)
@@ -240,9 +247,23 @@ extension EditorTextView {
                             guard hideRange.upperBound <= result.length else { continue }
                             result.addAttribute(.font, value: hiddenFont, range: hideRange)
                             result.addAttribute(.foregroundColor, value: NSColor.clear, range: hideRange)
-                            wraps.append(TableCellWrap(styled: cell.styled, x: colStartX[ci],
+                            // The cell's padding is not content and must not
+                            // go into the scratch layout: in a narrow column a
+                            // leading space can take the first line by itself,
+                            // and the cell's text then starts a line lower
+                            // than the cells beside it. `charStart` moves with
+                            // the trim so caret and hit-test mapping stay exact.
+                            let text = cell.styled.string as NSString
+                            var lead = 0
+                            while lead < text.length, text.character(at: lead) == 0x20 { lead += 1 }
+                            var trail = text.length
+                            while trail > lead, text.character(at: trail - 1) == 0x20 { trail -= 1 }
+                            let trimmed = cell.styled.attributedSubstring(
+                                from: NSRange(location: lead, length: trail - lead))
+                            wraps.append(TableCellWrap(styled: trimmed, x: colStartX[ci],
                                                        contentWidth: colWidths[ci] - 2 * cellHPad,
-                                                       align: aligns[ci], charStart: cell.start))
+                                                       align: aligns[ci],
+                                                       charStart: cell.start + lead))
                         } else {
                             cell.styled.enumerateAttributes(
                                 in: NSRange(location: 0, length: cell.styled.length)
@@ -312,19 +333,59 @@ extension EditorTextView {
                         // and the visible text is drawn separately, aligned
                         // per line), so keeping them at the column start keeps
                         // them inside the column they belong to.
+                        //
+                        // Only the slack past the column's `2 * cellHPad`
+                        // gutter is aligned; the gutter always goes after the
+                        // text. Spent as alignment slack it put right-aligned
+                        // text flush against its right border and centered
+                        // text a pad right of centre — the same text area a
+                        // wrapped cell aligns its lines in (`contentWidth`).
+                        let slack = max(0, padding - 2 * cellHPad)
+                        let lead: CGFloat
                         switch overflowsCol[ci] ? .left : aligns[ci] {
-                        case .left:   kern(padding, at: trailingIdx)
-                        case .right:  kern(padding, at: leadingIdx)
-                        case .center:
-                            let half = (padding / 2).rounded()
-                            kern(half, at: leadingIdx)
-                            kern(padding - half, at: trailingIdx)
+                        case .left:   lead = 0
+                        case .right:  lead = slack
+                        case .center: lead = (slack / 2).rounded()
                         }
+                        if lead > 0.5 { kern(lead, at: leadingIdx) }
+                        kern(padding - lead, at: trailingIdx)
                     }
                 }
 
                 lineOffset += lineLen + 1
             }
         }
+    }
+
+    /// Draws a cell's source padding past one space either side as nothing.
+    ///
+    /// The column's own padding is drawn by kern, so the source's spaces only
+    /// ever added to it: `| a |` and `| a      |` are the same cell, but
+    /// measured with its spaces the second was wider, and the column with it.
+    /// A source-aligned table (padded in characters by another editor) then
+    /// rendered as wide columns of empty space and hit the width clamp far
+    /// sooner than its text warranted. One space each side stays drawn, which
+    /// is exactly the cell the editor writes, so a table written that way
+    /// looks as it always did. An empty cell keeps the two spaces of `|  |`.
+    private func hideSurplusCellPadding(_ styled: NSMutableAttributedString) {
+        let ns = styled.string as NSString
+        let length = ns.length
+        var lead = 0
+        while lead < length, ns.character(at: lead) == 0x20 { lead += 1 }
+        func hide(_ range: NSRange) {
+            guard range.length > 0, range.upperBound <= styled.length else { return }
+            styled.addAttributes([.font: hiddenFont, .foregroundColor: NSColor.clear],
+                                 range: range)
+        }
+        guard lead < length else {
+            hide(NSRange(location: 2, length: max(0, length - 2)))
+            return
+        }
+        var trail = 0
+        while trail < length - lead, ns.character(at: length - 1 - trail) == 0x20 { trail += 1 }
+        // The outer ones go — those against the pipes — so the space beside
+        // the text stays where it was.
+        hide(NSRange(location: 0, length: max(0, lead - 1)))
+        hide(NSRange(location: length - trail + 1, length: max(0, trail - 1)))
     }
 }
