@@ -865,7 +865,16 @@ Notable subsystems:
   cell has to match both or it draws a pad right of, and a hair above, the
   in-line cells beside it. Column widths also leave the row a little slack
   at the container edge, or a right-aligned column's glyphs reach the edge
-  and force-wrap the row. **A table is styled for the line width it had at
+  and force-wrap the row. Only the slack past a column's `2 * cellHPad`
+  gutter is aligned — the gutter always follows the text, so right-aligned
+  cells keep a pad from their border and centered cells sit on centre.
+  Source padding past one space each side is drawn at `hiddenFont`
+  (`hideSurplusCellPadding`): `| a |` and `| a      |` measure the same, so
+  a source-aligned table doesn't render as wide columns of empty space.
+  A wrapped cell's scratch layout gets the cell text with its padding
+  trimmed (and `charStart` moved to match), or a narrow column's leading
+  space could take the first line by itself and drop the text a line below
+  its neighbours. **A table is styled for the line width it had at
   the time, so a width change must restyle it**: the column widths and kern
   pads are baked into the styled attributes, and a row styled for a wider
   line then laid out narrower no longer fits the container — TextKit 2

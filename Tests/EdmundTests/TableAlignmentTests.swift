@@ -98,6 +98,54 @@ struct TableAlignmentRenderTests {
         let twoChars = "aa".size(withAttributes: [.font: editor.bodyFont]).width
         #expect(slack < twoChars)
     }
+
+    @Test("Right-aligned cell keeps its gutter after the text (not flush to the border)")
+    func rightAlignKeepsGutter() {
+        let editor = makeEditor()
+        let styled = editor.styleBlock("| aaa | bbb |\n|--:|--:|\n| x | y |", cursorPosition: nil)
+        let start = lastRowStart(styled)
+        // Data row: "| x | y |" — col 0 cell is " x " (start+1 … start+3).
+        // Its trailing char carries the gutter that always follows the text;
+        // only the slack past the gutter moves to the leading pipe.
+        let gutter = editor.bodyFont.pointSize * 1.6 // 2 * cellHPad (0.8em each side)
+        let trail = kern(at: start + 3, in: styled) ?? 0
+        let lead = kern(at: start, in: styled) ?? 0
+        #expect(trail >= gutter - 0.5)
+        #expect(lead > 0.5)
+    }
+
+    @Test("Source padding past one space does not widen a column")
+    func surplusPaddingIgnored() {
+        let editor = makeEditor()
+        func tableWidth(_ source: String) -> CGFloat {
+            let styled = editor.styleBlock(source, cursorPosition: nil)
+            if case .tableRow(_, let width, _, _, _, _, _, _, _, _)? =
+                blockDecoration(at: 0, in: styled)?.kind { return width }
+            return 0
+        }
+        let padded = tableWidth("|  a      |   b     |\n|---|---|\n| x | y |")
+        let tight = tableWidth("| a | b |\n|---|---|\n| x | y |")
+        #expect(padded > 0)
+        #expect(abs(padded - tight) < 0.5)
+    }
+
+    @Test("A wrapped cell's scratch layout drops the source padding")
+    func wrappedCellTrimsPadding() {
+        let editor = makeEditor()
+        let long = Array(repeating: "overflow", count: 30).joined(separator: " ")
+        let source = "| short | wide |\n|---|---|\n| x |   \(long)   |"
+        let styled = editor.styleBlock(source, cursorPosition: nil)
+        let start = lastRowStart(styled)
+        let wraps = (styled.attribute(.tableCellWraps, at: start, effectiveRange: nil)
+            as? TableCellWrapList)?.wraps ?? []
+        #expect(wraps.count == 1)
+        guard let wrap = wraps.first else { return }
+        #expect(!wrap.styled.string.hasPrefix(" "))
+        #expect(!wrap.styled.string.hasSuffix(" "))
+        // charStart moved with the trim: it names the first real character.
+        let raw = styled.string as NSString
+        #expect(raw.substring(with: NSRange(location: wrap.charStart, length: 1)) == "o")
+    }
 }
 
 @Suite("Table cell inline styling")
