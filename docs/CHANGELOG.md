@@ -3,6 +3,17 @@
 All notable changes will be documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.30.1] - 2026-12-31
+
+### Fixed
+- **编辑态表格错位、叠字**：表格列宽此前按旧可用宽度与 `.kern` 留白烘焙进 TextKit 2 布局；窗口拖窄 / 开关侧栏 / 缩放 / 恢复窗口后，行宽超过容器，TextKit 2 强制折行，后续列压在同一行文字上。现在 `updateContentInset` 按真实可用宽度检测变化并在下一 run-loop 合并重排，`updateContentWidths` 固定视口锚点后重排脏表格与图片块；拖动窗口期间 30Hz 合并，避免卡顿。
+- **单元格对齐与多余空格**：对齐留白只在 `2 * cellHPad` 的 gutter 外分配；换行单元格 scratch layout 去掉源空格并校正 `charStart`；源中的多余空格用 `hiddenFont` 隐藏，不再撑出列宽。
+- 阅读视图与 Quick Look 同步应用宽度重排规则。
+
+### Added
+- **表格铺满窗口**：宽窗口下表格不再缩在居中的正文列里反复换行；正文仍保持舒适的 `maxContentWidthPoints` 居中，正文居中改由段落缩进实现，text container 保持全宽。图片、公式与 overlay 仍按正文列宽排版，不跟随表格撑大。
+- 外观设置新增「表格铺满窗口」开关（默认开启）；阅读模式 HTML 导出通过 `.table-wrap` 的 `--table-breakout` 负边距实现同样的破格效果。
+
 ## [5.29.1] - 2026-09-14
 
 ### Fixed
