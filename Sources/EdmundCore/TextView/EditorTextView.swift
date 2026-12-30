@@ -232,6 +232,13 @@ public class EditorTextView: NSTextView {
 
     /// Dedupe flag for `scheduleOverscrollUpdate`.
     var overscrollUpdateScheduled = false
+    /// Coalesces the width-change restyle of width-dependent blocks (tables,
+    /// images) onto the next run-loop turn or a 30 Hz timer while dragging.
+    /// See EditorTextView+ContentWidth `scheduleContentWidthUpdate`.
+    var contentWidthUpdateScheduled = false
+    /// The usable line width (`availableContentWidth`) the width-dependent
+    /// blocks were last styled for; nil until first measured.
+    var lastStyledContentWidth: CGFloat?
 
     /// Blank space reserved above the first line by typewriter mode (half the
     /// viewport) and below the last line (half the viewport, always). Applied

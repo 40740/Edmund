@@ -92,11 +92,12 @@ extension EditorTextView {
 
     /// Recomputes the horizontal text inset from the current bounds + max-column cap,
     /// preserving the vertical inset. Usually no recompose — only the inset
-    /// changes and TextKit 2 reflows wrapped text on its own. The exception is
-    /// image overlays: their scaled-to-fit size is baked into the styled
-    /// attribute at render time (§4 fragmentOverlay), not recomputed at draw
-    /// time, so a column narrower than an already-rendered image needs those
-    /// blocks restyled to shrink it.
+    /// changes and TextKit 2 reflows wrapped text on its own. The exceptions
+    /// are blocks whose geometry is baked into styled attributes at render
+    /// time: tables (column widths are clamped to the line width and each cell
+    /// is kern-padded to its column) and image overlays (scaled to fit the
+    /// column). Those are restyled when the *usable line width* changes — see
+    /// `scheduleContentWidthUpdate`.
     public func updateContentInset() {
         let target = Self.horizontalInset(viewWidth: bounds.width,
                                           maxContentWidth: maxContentWidthPoints)
@@ -115,14 +116,65 @@ extension EditorTextView {
         // Scheduled rather than applied — this runs inside `setFrameSize`, and
         // re-tiling the scroll view from inside its own layout is a crash.
         scheduleLineNumberPlacementUpdate()
-        // Image overlays are sized against the column width only, so a
-        // vertical-only change needs no recompose.
-        guard widthChanged else { return }
+        // The inset can hold steady while the usable line width still changes
+        // (a window narrower than the column cap always uses the base inset).
+        // Tables bake their column widths in at style time, so check the real
+        // width, not the inset.
+        scheduleContentWidthUpdate(coalesced: inLiveResize)
+    }
 
-        let imageBlocks = IndexSet(blocks.indices.filter { blocks[$0].content.contains("![") })
-        guard !imageBlocks.isEmpty else { return }
-        for idx in imageBlocks { blocks[idx].isStyled = false }
-        recomposeDirty(imageBlocks, cursorInRaw: currentCursorInRaw(), settingSelection: true)
+    /// Restyles width-dependent blocks outside `setFrameSize`. A live drag
+    /// coalesces on a common-mode timer (capped at ~30 Hz so layout and drawing
+    /// get time between restyles); a one-off change (zoom, column-width
+    /// setting, a programmatic frame set) takes the next run-loop hop, which
+    /// still lands before the frame draws.
+    func scheduleContentWidthUpdate(coalesced: Bool = true) {
+        guard !contentWidthUpdateScheduled else { return }
+        contentWidthUpdateScheduled = true
+        let fire: @Sendable () -> Void = { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.contentWidthUpdateScheduled = false
+                self.updateContentWidths()
+            }
+        }
+        guard coalesced else { RunLoop.main.perform(fire); return }
+        RunLoop.main.add(Timer(timeInterval: 1.0 / 30, repeats: false) { _ in fire() },
+                         forMode: .common)
+    }
+
+    /// Restyles tables and images when the usable line width actually changed.
+    ///
+    /// A table is styled for the line width it had at the time: column widths
+    /// are clamped to `availableContentWidth` (`distributeColumnWidths`) and
+    /// every cell is kern-padded out to its column. A row styled for a wider
+    /// line and then laid out narrower (window pulled in, sidebar toggled,
+    /// zoom, the window's frame restored after the first style) no longer fits
+    /// the container, so TextKit 2 force-wraps the paragraph: the trailing
+    /// columns drop onto a second line inside the same row and draw over the
+    /// row's text — the "table overlaps / text stacks" garbling. Restyling on
+    /// a real width change keeps every row inside its line.
+    func updateContentWidths() {
+        let width = availableContentWidth
+        guard width > 0 else { return }
+        if let previous = lastStyledContentWidth, abs(width - previous) <= 0.5 { return }
+        // Marked text can leave storage ahead of the block model. Keep the
+        // width pending until composition commits, without touching attributes.
+        guard !isUpdating, !hasMarkedText(),
+              (textStorage as? EditorTextStorage)?.pendingEdit == nil else {
+            scheduleContentWidthUpdate()
+            return
+        }
+        lastStyledContentWidth = width
+        let dirty = IndexSet(blocks.indices.filter {
+            blocks[$0].kind == .table || blocks[$0].content.contains("![")
+        })
+        guard !dirty.isEmpty else { return }
+        preservingViewportAnchor {
+            // `settingSelection: false`: a resize must not collapse the user's
+            // selection to a caret — the attributes change, not the selection.
+            recomposeDirty(dirty, cursorInRaw: currentCursorInRaw())
+        }
     }
 
     /// Recompute the centered inset as the view width changes (window resize).
