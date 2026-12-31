@@ -56,11 +56,13 @@ public struct ReadRenderOptions: Sendable, Equatable {
 
     public init(preserveBlankLines: Bool = true, allowRemoteImages: Bool = false,
                 maxContentWidthPoints: Double = .greatestFiniteMagnitude,
+                tablesBreakOutOfColumn: Bool = true,
                 features: MarkdownFeatures = .all, strictLineBreaks: Bool = true,
                 plainTextImageFallback: Bool = false) {
         self.preserveBlankLines = preserveBlankLines
         self.allowRemoteImages = allowRemoteImages
         self.maxContentWidthPoints = maxContentWidthPoints
+        self.tablesBreakOutOfColumn = tablesBreakOutOfColumn
         self.features = features
         self.strictLineBreaks = strictLineBreaks
         self.plainTextImageFallback = plainTextImageFallback
