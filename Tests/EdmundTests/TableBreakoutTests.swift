@@ -119,6 +119,37 @@ struct TableBreakoutTests {
         #expect(editor.textContainerInset.width == 24)
     }
 
+    @Test("A CJK closing bracket in an overflowing cell does not swallow the column kern")
+    func cjkClosingParenKeepsColumnsAligned() {
+        let editor = makeEditor(width: 1100, cap: 340)
+        guard let tlm = editor.textLayoutManager, let ts = editor.textStorage else {
+            #expect(Bool(false))
+            return
+        }
+        let ns = ts.string as NSString
+        let rowWidth = tableRowWidth(editor) ?? 0
+        var checked = false
+        tlm.enumerateTextLayoutFragments(from: tlm.documentRange.location,
+                                         options: [.ensuresLayout]) { frag in
+            let off = tlm.offset(from: tlm.documentRange.location,
+                                 to: frag.rangeInElement.location)
+            let len = tlm.offset(from: frag.rangeInElement.location,
+                                 to: frag.rangeInElement.endLocation)
+            let text = ns.substring(with: NSRange(location: off, length: len))
+            guard text.contains("严禁硬编码"), text.contains("100% 全自动") else { return true }
+            // The cell's trailing pad lands on the hidden pipe, not on the
+            // space after `）`: CoreText drops a large `.kern` on a space
+            // following CJK closing punctuation, collapsing one whole column
+            // and sliding `100% 全自动` onto the previous cell.
+            #expect(frag.textLineFragments.count == 1)
+            let advance = frag.textLineFragments.first?.typographicBounds.width ?? 0
+            #expect(abs(advance - rowWidth) < 2)
+            checked = true
+            return false
+        }
+        #expect(checked)
+    }
+
     @Test("Toggling breakout live restyles prose and table")
     func liveToggleRestyle() {
         let editor = makeEditor(width: 1400, cap: 340, breakout: true)

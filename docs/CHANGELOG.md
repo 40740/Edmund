@@ -3,6 +3,11 @@
 All notable changes will be documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.30.2] - 2026-12-31
+
+### Fixed
+- **编辑态表格仍有一处叠字（v5.30.1 残留）**：当溢出单元格以中文全角右括号 `）` 结尾（如「严禁硬编码）」）时，CoreText 会吞掉紧随其后的空格上的大 `.kern`，整列约 200pt 的留白消失，后续列左移压到前一列上，表现为「100% 全自动」叠在「HTTP 标准接口直连」上。现在把列尾留白落到隐藏管道符上，并把相邻单元格在同一管道符上的留白累加，避开 CJK 标点与空格的 kerning 规则；回归测试 `cjkClosingParenKeepsColumnsAligned` 覆盖该形状。
+
 ## [5.30.1] - 2026-12-31
 
 ### Fixed

@@ -324,10 +324,22 @@ extension EditorTextView {
                         guard padding > 0.5 else { continue }
                         let leadingIdx = (cr.start - 1 >= 0 && lineNS.character(at: cr.start - 1) == 0x7C)
                             ? cr.start - 1 : cr.start
-                        let trailingIdx = cr.end - 1
+                        // Land the column's trailing pad on the hidden pipe after
+                        // the cell, not on its trailing space. CoreText drops a
+                        // large `.kern` on a space following a CJK closing
+                        // punctuation (e.g. `严禁硬编码） |`), which collapsed
+                        // the whole column and slid every following cell left
+                        // onto the previous one. A pipe is a structural glyph
+                        // with no punctuation kerning rules attached.
+                        let trailingIdx = cr.end
                         func kern(_ amount: CGFloat, at idx: Int) {
-                            result.addAttribute(.kern, value: amount,
-                                                range: NSRange(location: lineOffset + idx, length: 1))
+                            let r = NSRange(location: lineOffset + idx, length: 1)
+                            // The pipe after a cell is also the leading anchor
+                            // of the next cell, so its alignment pad and the
+                            // previous column's trailing pad must add up.
+                            let existing = result.attribute(.kern, at: r.location,
+                                                            effectiveRange: nil) as? CGFloat ?? 0
+                            result.addAttribute(.kern, value: existing + amount, range: r)
                         }
                         // A wrapped cell's slack always goes after it: the pad
                         // only reserves the column (its characters are hidden
